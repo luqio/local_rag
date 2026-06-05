@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>未来科技公司 | 智能知识库</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@2.4.0/dist/purify.min.js"></script>
+
+    <style>
+        :root {
+            /* 配色方案 */
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%); /* 漂亮的蓝紫渐变 */
+            --assistant-avatar-bg: linear-gradient(135deg, #10b981, #059669); /* 绿色系 */
+            --user-text: #ffffff;
+            --assistant-bg: #ffffff;
+            --bg-color: #eef1f5;
+            --font-main: 'Inter', 'Noto Sans SC', sans-serif;
+            --shadow-soft: 0 4px 12px rgba(0, 0, 0, 0.05);
+            --shadow-pop: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        body {
+            font-family: var(--font-main);
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            /* 背景微纹理 */
+            background-image: radial-gradient(circle at 10% 20%, rgb(239, 246, 255) 0%, rgb(219, 228, 255) 90%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 聊天主容器 - 毛玻璃效果 */
+        #chat-wrapper {
+            width: 95%;
+            max-width: 1000px;
+            height: 92vh;
+            background: rgba(255, 255, 255, 0.90);
+            backdrop-filter: blur(12px); /* 毛玻璃核心 */
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            position: relative;
+        }
+
+        /* ----------------------------------------------------
+           顶部栏 (Header)
+           ---------------------------------------------------- */
+        header {
+            padding: 20px 30px;
+            border-bottom: 1px solid rgba(0,0,0,0.06);
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.95);
+            z-index: 10;
+        }
+
+        header .logo {
+            font-size: 28px;
+            margin-right: 15px;
+            animation: bounce 2s infinite ease-in-out;
+        }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+        header .title-group h2 {
+            margin: 0;
+            font-size: 1.25rem;
+            color: #1f2937;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        header .title-group p {
+            margin: 4px 0 0;
+            font-size: 0.85rem;
+            color: #6b7280;
+        }
+
+        /* ----------------------------------------------------
+           消息区域 (Messages)
+           ---------------------------------------------------- */
+        #messages {
+            flex-grow: 1;
+            padding: 30px;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 通用消息行样式 */
+        .message {
+            display: flex;
+            align-items: flex-start; /* 头像和气泡顶部对齐 */
+            margin-bottom: 24px;
+            max-width: 85%;
+            animation: slideIn 0.3s ease-out;
+
+            /* ✨ 关键修复：使用 gap 控制头像和气泡的间距 */
+            gap: 16px;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 头像通用样式 */
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            font-weight: 600;
+            box-shadow: var(--shadow-soft);
+        }
+
+        /* --- 助手消息 (左侧) --- */
+        .assistant-message {
+            align-self: flex-start; /* 靠左 */
+            flex-direction: row;    /* 头像 -> 内容 */
+        }
+        .assistant-message .avatar {
+            background: var(--assistant-avatar-bg);
+            color: white;
+        }
+        .assistant-message .content {
+            background-color: var(--assistant-bg);
+            color: #374151;
+            border: 1px solid #f3f4f6;
+            /* 左上角尖角 */
+            border-radius: 4px 18px 18px 18px;
+            padding: 16px 24px;
+            box-shadow: var(--shadow-soft);
+            line-height: 1.6;
+        }
+
+        /* --- 用户消息 (右侧) --- */
+        .user-message {
+            align-self: flex-end;     /* 靠右 */
+            flex-direction: row;      /* 内容 -> 头像 (DOM顺序控制) */
+            justify-content: flex-end;
+        }
+        .user-message .avatar {
+            background: var(--primary-gradient);
+            color: white;
+        }
+        .user-message .content {
+            background: var(--primary-gradient);
+            color: var(--user-text);
+            /* 右上角尖角 */
+            border-radius: 18px 4px 18px 18px;
+            padding: 14px 22px;
+            box-shadow: var(--shadow-pop);
+            text-align: left; /* 内容文字保持左对齐 */
+        }
+
+        /* ----------------------------------------------------
+           Markdown 渲染后内容的深度美化
+           ---------------------------------------------------- */
+        .content h1, .content h2, .content h3 {
+            margin-top: 0.8em;
+            margin-bottom: 0.4em;
+            font-weight: 700;
+            color: #111827;
+        }
+        .content h3 { font-size: 1.1em; }
+
+        .content p { margin: 0.5em 0; }
+
+        /* 列表 */
+        .content ul, .content ol { padding-left: 20px; margin: 0.5em 0; }
+        .content li { margin-bottom: 5px; }
+
+        /* 表格美化 (斑马纹 + 圆角) */
+        .content table {
+            width: 100%;
+            border-collapse: separate; /* 为了圆角 */
+            border-spacing: 0;
+            margin: 15px 0;
+            font-size: 0.95em;
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .content th {
+            background-color: #f8fafc;
+            text-align: left;
+            font-weight: 600;
+            color: #4b5563;
+            padding: 12px 15px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .content td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f3f4f6;
+            color: #374151;
+        }
+        .content tr:last-child td { border-bottom: none; }
+        .content tr:hover td { background-color: #f9fafb; transition: 0.2s; }
+
+        /* 强调文字颜色 */
+        .content strong { color: #5850ec; font-weight: 600; }
+
+        /* 用户消息里的 Markdown 特殊处理 (保持白色文字) */
+        .user-message .content strong { color: white; text-decoration: underline; text-decoration-color: rgba(255,255,255,0.5); }
+
+        /* ----------------------------------------------------
+           输入区域 (Input Area)
+           ---------------------------------------------------- */
+        #input-area {
+            padding: 20px 30px;
+            background: rgba(255, 255, 255, 0.8);
+            border-top: 1px solid rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            backdrop-filter: blur(5px);
+        }
+
+        #question-input {
+            flex-grow: 1;
+            padding: 16px 20px;
+            border: 2px solid transparent; /* 预留边框位置防止抖动 */
+            background-color: #f3f4f6;
+            border-radius: 14px;
+            font-size: 16px;
+            transition: all 0.2s;
+            color: #1f2937;
+        }
+
+        #question-input:focus {
+            background-color: white;
+            border-color: #667eea;
+            outline: none;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.15);
+        }
+
+        #send-button {
+            width: 54px;
+            height: 54px;
+            border: none;
+            border-radius: 14px;
+            background: var(--primary-gradient);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: var(--shadow-pop);
+        }
+
+        #send-button svg { width: 24px; height: 24px; fill: white; margin-left: -2px; } /* SVG微调 */
+
+        #send-button:hover:not(:disabled) {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 8px 16px rgba(102, 126, 234, 0.5);
+        }
+
+        #send-button:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* 滚动条美化 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+    </style>
+</head>
+<body>
+
+    <div id="chat-wrapper">
+        <header>
+            <div class="logo">🤖</div>
+            <div class="title-group">
+                <h2>未来科技公司 | 智能助理</h2>
+                <p>基于 RAG 技术的企业级知识库问答</p>
+            </div>
+        </header>
+
+        <div id="messages">
+            <div class="message assistant-message">
+                <div class="avatar">A</div>
+                <div class="content">
+                    <strong>您好！👋 我是您的 AI 业务助理。</strong><br><br>
+                    我可以帮您查询：
+                    <ul>
+                        <li>📑 员工通讯录与组织架构</li>
+                        <li>📅 公司考勤与休假制度</li>
+                        <li>🚀 核心产品 SeekCos 介绍</li>
+                    </ul>
+                    请告诉我您想了解什么？
+                </div>
+            </div>
+        </div>
+
+        <div id="input-area">
+            <input type="text" id="question-input" placeholder="请输入您的问题，例如：公司的核心产品是什么？" autocomplete="off">
+            <button id="send-button" title="发送提问">
+                <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path></svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 1. 配置 Marked.js
+        marked.setOptions({
+            breaks: true, // 回车换行
+            gfm: true     // GitHub 风格 Markdown
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const API_URL = "http://localhost:8000/stream_answer";
+            const messagesContainer = document.getElementById('messages');
+            const inputElement = document.getElementById('question-input');
+            const sendButton = document.getElementById('send-button');
+            let isStreaming = false;
+
+            // 滚动到底部
+            function scrollToBottom() {
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            }
+
+            // 创建消息 DOM 结构
+            function createMessageElement(role) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${role}-message`;
+
+                const avatarDiv = document.createElement('div');
+                avatarDiv.className = 'avatar';
+                avatarDiv.textContent = role === 'user' ? 'U' : 'A';
+
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'content';
+
+                // ⚠️ 关键逻辑：根据角色调整 DOM 添加顺序，配合 flexbox 实现布局
+                if (role === 'user') {
+                    // 用户：[内容] [头像] -> 配合 justify-content: flex-end
+                    messageDiv.appendChild(contentDiv);
+                    messageDiv.appendChild(avatarDiv);
+                } else {
+                    // 助手：[头像] [内容] -> 配合 justify-content: flex-start
+                    messageDiv.appendChild(avatarDiv);
+                    messageDiv.appendChild(contentDiv);
+                }
+
+                messagesContainer.appendChild(messageDiv);
+                scrollToBottom();
+                return contentDiv;
+            }
+
+            // 发送消息核心逻辑
+            async function sendMessage() {
+                const question = inputElement.value.trim();
+                if (!question || isStreaming) return;
+
+                // 1. 上屏用户问题
+                const userContentDiv = createMessageElement('user');
+                userContentDiv.textContent = question;
+                inputElement.value = '';
+
+                // 2. 创建 AI 回复容器
+                const assistantContentDiv = createMessageElement('assistant');
+                assistantContentDiv.innerHTML = '<span style="color:#9ca3af; font-style:italic;">正在思考中...</span>';
+
+                isStreaming = true;
+                sendButton.disabled = true;
+                inputElement.disabled = true;
+
+                let fullText = "";
+
+                try {
+                    // 3. 发起请求
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ question: question })
+                    });
+
+                    if (!response.ok) throw new Error(`Server Error: ${response.status}`);
+
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+
+                    assistantContentDiv.innerHTML = ""; // 清除思考中文案
+
+                    // 4. 读取流式响应
+                    while (true) {
+                        const { value, done } = await reader.read();
+                        if (done) break;
+
+                        const chunk = decoder.decode(value, { stream: true });
+                        fullText += chunk;
+
+                        // 实时解析 Markdown 并净化 HTML
+                        const rawHtml = marked.parse(fullText);
+                        const safeHtml = DOMPurify.sanitize(rawHtml);
+
+                        assistantContentDiv.innerHTML = safeHtml;
+                        scrollToBottom();
+                    }
+
+                } catch (error) {
+                    console.error("Chat Error:", error);
+                    assistantContentDiv.innerHTML = `<span style="color:#ef4444;">⚠️ 请求失败: ${error.message} <br>请确认后端服务已启动。</span>`;
+                } finally {
+                    isStreaming = false;
+                    sendButton.disabled = false;
+                    inputElement.disabled = false;
+                    inputElement.focus();
+                }
+            }
+
+            // 绑定点击和回车事件
+            sendButton.addEventListener('click', sendMessage);
+            inputElement.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
